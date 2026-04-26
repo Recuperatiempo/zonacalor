@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zona de Calor - Fugas de Tiempo</title>
+    <style>
+        :root {
+            --q1: #e74c3c; --q2: #f39c12; --q3: #e67e22; --q4: #d35400;
+            --bg: #f8f9fa; --text: #2c3e50; --card: #ffffff; --border: #dee2e6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text); padding: 1.5rem; line-height: 1.6;
+        }
+        .header { max-width: 1000px; margin: 0 auto 2rem; text-align: center; }
+        .header h1 { margin-bottom: 0.5rem; }
+        .header p { color: #6c757d; font-size: 0.95rem; }
+        
+        .container { max-width: 1000px; margin: 0 auto; display: grid; gap: 1.5rem; }
+        
+        .quadrant {
+            background: var(--card); border-radius: 10px; padding: 1.5rem;
+            border-top: 5px solid; box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .quadrant.q1 { border-color: var(--q1); }
+        .quadrant.q2 { border-color: var(--q2); }
+        .quadrant.q3 { border-color: var(--q3); }
+        .quadrant.q4 { border-color: var(--q4); }
+        
+        .quadrant h2 {
+            font-size: 1.2rem; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.5rem;
+        }
+        .quadrant .subtitle {
+            font-size: 0.85rem; color: #6c757d; margin-bottom: 1rem;
+        }
+        
+        .task-row {
+            display: grid; grid-template-columns: 2fr 100px 1fr; gap: 0.8rem;
+            align-items: center; padding: 0.7rem 0; border-bottom: 1px solid var(--border);
+        }
+        .task-row:last-child { border-bottom: none; }
+        .task-name { font-size: 0.95rem; }
+        .task-input {
+            padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px;
+            font-size: 0.9rem; text-align: center;
+        }
+        .task-input:focus { outline: 2px solid #3498db; border-color: transparent; }
+        .task-total { font-weight: 600; color: #6c757d; font-size: 0.9rem; text-align: right; }
+        
+        .quadrant-footer {
+            margin-top: 1rem; padding-top: 1rem; border-top: 2px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+        }
+        
+        .heatmap-section {
+            background: var(--card); border-radius: 10px; padding: 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .heatmap-section h2 { text-align: center; margin-bottom: 1.5rem; }
+        
+        .heatmap-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem;
+        }
+        .heatmap-card {
+            padding: 1.2rem; border-radius: 8px; text-align: center; border: 3px solid;
+        }
+        .heatmap-card h3 { font-size: 0.9rem; margin-bottom: 0.4rem; }
+        .heatmap-card .minutes { font-size: 1.8rem; font-weight: 700; margin: 0.4rem 0; }
+        .heatmap-card .label { font-size: 0.8rem; color: #6c757d; }
+        .heatmap-card.q1 { background: #fadbd8; border-color: var(--q1); color: var(--q1); }
+        .heatmap-card.q2 { background: #fef5e7; border-color: var(--q2); color: var(--q2); }
+        .heatmap-card.q3 { background: #fdebd0; border-color: var(--q3); color: var(--q3); }
+        .heatmap-card.q4 { background: #f9e79f; border-color: var(--q4); color: var(--q4); }
+        
+        .hottest-zone {
+            background: linear-gradient(135deg, #e74c3c, #c0392b); color: white;
+            padding: 1.5rem; border-radius: 10px; text-align: center; margin-bottom: 2rem;
+        }
+        .hottest-zone h3 { font-size: 1.1rem; margin-bottom: 0.8rem; }
+        .hottest-zone .zone-name { font-size: 1.6rem; font-weight: 700; margin-bottom: 0.4rem; }
+        .hottest-zone p { font-size: 1rem; opacity: 0.95; }
+        
+        .projections {
+            background: var(--bg); padding: 1.5rem; border-radius: 8px;
+        }
+        .projections h3 { margin-bottom: 1rem; text-align: center; }
+        .projection-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+        }
+        .projection-item {
+            background: white; padding: 1rem; border-radius: 6px; text-align: center;
+        }
+        .projection-item .period { font-size: 0.85rem; color: #6c757d; margin-bottom: 0.3rem; }
+        .projection-item .value { font-size: 1.4rem; font-weight: 700; color: var(--text); }
+        
+        .reflection {
+            margin-top: 2rem; padding: 1.5rem; background: #e8f4f8;
+            border-left: 4px solid #3498db; border-radius: 6px;
+        }
+        .reflection h3 { margin-bottom: 1rem; color: #2c3e50; }
+        .reflection p { margin-bottom: 0.8rem; font-size: 0.95rem; }
+        
+        .reset-btn {
+            display: block; margin: 2rem auto 0; padding: 0.8rem 2rem;
+            background: #95a5a6; color: white; border: none; border-radius: 6px;
+            cursor: pointer; font-weight: 500;
+        }
+        .reset-btn:hover { background: #7f8c8d; }
+        
+        @media (max-width: 768px) {
+            .heatmap-grid { grid-template-columns: repeat(2, 1fr); }
+            .projection-grid { grid-template-columns: 1fr; }
+            .task-row { grid-template-columns: 1fr 80px; }
+            .task-total { grid-column: 1 / -1; text-align: left; margin-top: 0.3rem; }
+        }
+        @media (max-width: 480px) {
+            .heatmap-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔥 Zona de Calor de Fugas de Tiempo</h1>
+        <p>Ingresa cuántos minutos al día pierdes en cada actividad. El resto se calcula automáticamente.</p>
+    </div>
+
+    <div class="container">
+        <!-- Cuadrante A: Picaduras (Externo/Micro) -->
+        <div class="quadrant q1">
+            <h2>🔴 A - Picaduras</h2>
+            <p class="subtitle">Interrupciones breves provenientes del exterior</p>
+            
+            <div class="task-row">
+                <span class="task-name">Notificaciones de WhatsApp/Telegram</span>
+                <input type="number" class="task-input" data-quadrant="q1" data-key="whatsapp" placeholder="0" min="0">
+                <span class="task-total" id="total-q1-whatsapp">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Llamadas telefónicas no planificadas</span>
+                <input type="number" class="task-input" data-quadrant="q1" data-key="calls" placeholder="0" min="0">
+                <span class="task-total" id="total-q1-calls">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Mensajes de correo no prioritarios</span>
+                <input type="number" class="task-input" data-quadrant="q1" data-key="email" placeholder="0" min="0">
+                <span class="task-total" id="total-q1-email">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Interrupciones de compañeros/familia</span>
+                <input type="number" class="task-input" data-quadrant="q1" data-key="interruptions" placeholder="0" min="0">
+                <span class="task-total" id="total-q1-interruptions">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Alertas de redes sociales</span>
+                <input type="number" class="task-input" data-quadrant="q1" data-key="social_alerts" placeholder="0" min="0">
+                <span class="task-total" id="total-q1-social_alerts">0 min</span>
+            </div>
+            
+            <div class="quadrant-footer">
+                <span>Total Cuadrante A:</span>
+                <span id="sum-q1">0 min/día</span>
+            </div>
+        </div>
+
+        <!-- Cuadrante B: Goteos (Interno/Micro) -->
+        <div class="quadrant q2">
+            <h2>🟡 B - Goteos</h2>
+            <p class="subtitle">Distracciones breves originadas en uno mismo</p>
+            
+            <div class="task-row">
+                <span class="task-name">Revisar redes sin propósito definido</span>
+                <input type="number" class="task-input" data-quadrant="q2" data-key="social_browse" placeholder="0" min="0">
+                <span class="task-total" id="total-q2-social_browse">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Navegar en internet por curiosidad</span>
+                <input type="number" class="task-input" data-quadrant="q2" data-key="browsing" placeholder="0" min="0">
+                <span class="task-total" id="total-q2-browsing">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Cambiar de tarea sin terminar (multitasking)</span>
+                <input type="number" class="task-input" data-quadrant="q2" data-key="context_switch" placeholder="0" min="0">
+                <span class="task-total" id="total-q2-context_switch">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Perfeccionismo en detalles menores</span>
+                <input type="number" class="task-input" data-quadrant="q2" data-key="overpolish" placeholder="0" min="0">
+                <span class="task-total" id="total-q2-overpolish">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Pensamientos recurrentes / rumiación</span>
+                <input type="number" class="task-input" data-quadrant="q2" data-key="rumination" placeholder="0" min="0">
+                <span class="task-total" id="total-q2-rumination">0 min</span>
+            </div>
+            
+            <div class="quadrant-footer">
+                <span>Total Cuadrante B:</span>
+                <span id="sum-q2">0 min/día</span>
+            </div>
+        </div>
+
+        <!-- Cuadrante C: Saqueadores (Externo/Macro) -->
+        <div class="quadrant q3">
+            <h2>🟠 C - Saqueadores</h2>
+            <p class="subtitle">Bloques de tiempo consumidos por demandas externas</p>
+            
+            <div class="task-row">
+                <span class="task-name">Reuniones sin agenda clara o innecesarias</span>
+                <input type="number" class="task-input" data-quadrant="q3" data-key="meetings" placeholder="0" min="0">
+                <span class="task-total" id="total-q3-meetings">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Tareas delegadas que retornan mal hechas</span>
+                <input type="number" class="task-input" data-quadrant="q3" data-key="rework" placeholder="0" min="0">
+                <span class="task-total" id="total-q3-rework">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Gestión de burocracia / trámites ajenos</span>
+                <input type="number" class="task-input" data-quadrant="q3" data-key="bureaucracy" placeholder="0" min="0">
+                <span class="task-total" id="total-q3-bureaucracy">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Responder urgencias de otros no prioritarias</span>
+                <input type="number" class="task-input" data-quadrant="q3" data-key="others_urgencies" placeholder="0" min="0">
+                <span class="task-total" id="total-q3-others_urgencies">0 min</span>
+            </div>
+            
+            <div class="quadrant-footer">
+                <span>Total Cuadrante C:</span>
+                <span id="sum-q3">0 min/día</span>
+            </div>
+        </div>
+
+        <!-- Cuadrante D: Drenajes (Interno/Macro) -->
+        <div class="quadrant q4">
+            <h2>🟤 D - Drenajes</h2>
+            <p class="subtitle">Pérdidas estructurales por hábitos o decisiones propias</p>
+            
+            <div class="task-row">
+                <span class="task-name">Procrastinación de tareas importantes</span>
+                <input type="number" class="task-input" data-quadrant="q4" data-key="procrastination" placeholder="0" min="0">
+                <span class="task-total" id="total-q4-procrastination">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Falta de planificación diaria/semanal</span>
+                <input type="number" class="task-input" data-quadrant="q4" data-key="no_planning" placeholder="0" min="0">
+                <span class="task-total" id="total-q4-no_planning">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Decir "sí" a compromisos no alineados</span>
+                <input type="number" class="task-input" data-quadrant="q4" data-key="overcommit" placeholder="0" min="0">
+                <span class="task-total" id="total-q4-overcommit">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Confundir movimiento con progreso</span>
+                <input type="number" class="task-input" data-quadrant="q4" data-key="busy_not_productive" placeholder="0" min="0">
+                <span class="task-total" id="total-q4-busy_not_productive">0 min</span>
+            </div>
+            <div class="task-row">
+                <span class="task-name">Ausencia de límites horarios (trabajo/vida)</span>
+                <input type="number" class="task-input" data-quadrant="q4" data-key="no_boundaries" placeholder="0" min="0">
+                <span class="task-total" id="total-q4-no_boundaries">0 min</span>
+            </div>
+            
+            <div class="quadrant-footer">
+                <span>Total Cuadrante D:</span>
+                <span id="sum-q4">0 min/día</span>
+            </div>
+        </div>
+
+        <!-- Mapa de Calor y Proyecciones -->
+        <div class="heatmap-section">
+            <h2>📊 Mapa de Calor y Proyecciones</h2>
+            
+            <div class="heatmap-grid">
+                <div class="heatmap-card q1">
+                    <h3>PICADURAS</h3>
+                    <div class="minutes" id="heat-q1">0</div>
+                    <div class="label">minutos/día</div>
+                </div>
+                <div class="heatmap-card q2">
+                    <h3>GOTEOS</h3>
+                    <div class="minutes" id="heat-q2">0</div>
+                    <div class="label">minutos/día</div>
+                </div>
+                <div class="heatmap-card q3">
+                    <h3>SAQUEADORES</h3>
+                    <div class="minutes" id="heat-q3">0</div>
+                    <div class="label">minutos/día</div>
+                </div>
+                <div class="heatmap-card q4">
+                    <h3>DRENAJES</h3>
+                    <div class="minutes" id="heat-q4">0</div>
+                    <div class="label">minutos/día</div>
+                </div>
+            </div>
+
+            <div id="hottestZone" class="hottest-zone" style="display:none;">
+                <h3>🎯 TU ZONA MÁS CALIENTE</h3>
+                <div class="zone-name" id="zoneName"></div>
+                <p id="zoneDescription"></p>
+            </div>
+
+            <div class="projections">
+                <h3>⏳ Tiempo Perdido Total (Todos los cuadrantes)</h3>
+                <div class="projection-grid">
+                    <div class="projection-item">
+                        <div class="period">Por Semana (5 días)</div>
+                        <div class="value" id="proj-week">0h</div>
+                    </div>
+                    <div class="projection-item">
+                        <div class="period">Por Mes (20 días)</div>
+                        <div class="value" id="proj-month">0h</div>
+                    </div>
+                    <div class="projection-item">
+                        <div class="period">Por Año (240 días)</div>
+                        <div class="value" id="proj-year">0h</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="reflection">
+                <h3>💭 Reflexión guiada</h3>
+                <p><strong>Costo de oportunidad:</strong> Si recuperaras las <strong id="reflection-week">0</strong> horas semanales que pierdes hoy, ¿en qué las invertirías?</p>
+                <p><strong>Proyección:</strong> Si mantienes este patrón durante 2 años, habrás perdido aproximadamente <strong id="reflection-years">0</strong> horas totales. ¿Qué impacto tendrá eso en tus metas personales y profesionales?</p>
+            </div>
+            
+            <button class="reset-btn" onclick="resetForm()">Reiniciar todos los valores</button>
+        </div>
+    </div>
+
+    <script>
+        const quadrantInfo = {
+            q1: { name: "PICADURAS", desc: "Atención fragmentada por interrupciones externas constantes" },
+            q2: { name: "GOTEOS", desc: "Dispersión mental por distracciones propias y falta de foco" },
+            q3: { name: "SAQUEADORES", desc: "Tiempo consumido por demandas externas de baja prioridad" },
+            q4: { name: "DRENAJES", desc: "Pérdidas estructurales por hábitos, límites difusos o autosabotaje" }
+        };
+
+        // Initialize: attach event listeners to all inputs
+        document.querySelectorAll('.task-input').forEach(input => {
+            input.addEventListener('input', updateCalculations);
+            input.addEventListener('change', updateCalculations);
+        });
+
+        function updateCalculations() {
+            const totals = { q1: 0, q2: 0, q3: 0, q4: 0 };
+            
+            // Calculate per quadrant
+            ['q1', 'q2', 'q3', 'q4'].forEach(quadrant => {
+                const inputs = document.querySelectorAll(`.task-input[data-quadrant="${quadrant}"]`);
+                let quadrantSum = 0;
+                
+                inputs.forEach(input => {
+                    const key = input.dataset.key;
+                    const value = parseInt(input.value) || 0;
+                    quadrantSum += value;
+                    document.getElementById(`total-${quadrant}-${key}`).textContent = `${value} min`;
+                });
+                
+                totals[quadrant] = quadrantSum;
+                document.getElementById(`sum-${quadrant}`).textContent = `${quadrantSum} min/día`;
+                document.getElementById(`heat-${quadrant}`).textContent = quadrantSum;
+            });
+            
+            // Find hottest zone
+            let maxQ = 'q1', maxVal = totals.q1;
+            ['q2', 'q3', 'q4'].forEach(q => {
+                if (totals[q] > maxVal) { maxVal = totals[q]; maxQ = q; }
+            });
+            
+            const hottestDiv = document.getElementById('hottestZone');
+            if (maxVal > 0) {
+                hottestDiv.style.display = 'block';
+                document.getElementById('zoneName').textContent = quadrantInfo[maxQ].name;
+                document.getElementById('zoneDescription').textContent = quadrantInfo[maxQ].desc;
+            } else {
+                hottestDiv.style.display = 'none';
+            }
+            
+            // Projections (total of all quadrants)
+            const totalDaily = Object.values(totals).reduce((a, b) => a + b, 0);
+            const weekMin = totalDaily * 5;
+            const monthMin = totalDaily * 20;
+            const yearMin = totalDaily * 240;
+            
+            document.getElementById('proj-week').textContent = formatHours(weekMin);
+            document.getElementById('proj-month').textContent = formatHours(monthMin);
+            document.getElementById('proj-year').textContent = formatHours(yearMin);
+            
+            // Reflection updates
+            const weekHours = (weekMin / 60).toFixed(1);
+            const totalYearsHours = (yearMin * 2 / 60).toFixed(0);
+            document.getElementById('reflection-week').textContent = weekHours;
+            document.getElementById('reflection-years').textContent = totalYearsHours;
+        }
+
+        function formatHours(minutes) {
+            const h = Math.floor(minutes / 60);
+            const m = Math.round(minutes % 60);
+            if (h === 0) return `${m} min`;
+            if (m === 0) return `${h}h`;
+            return `${h}h ${m}min`;
+        }
+
+        function resetForm() {
+            document.querySelectorAll('.task-input').forEach(input => {
+                input.value = '';
+            });
+            updateCalculations();
+        }
+
+        // Initial calculation (all zeros)
+        updateCalculations();
+    </script>
+</body>
+</html>
